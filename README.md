@@ -488,9 +488,9 @@ Usage of ./go-stress-testing-mac:
   -format string
       报告格式: html(默认) 或 md
   -ai-api string
-      AI API地址或命名provider别名(可选,用于智能评分,支持orcarouter/openrouter)
+      AI API地址或命名provider别名(可选,用于智能评分,支持nodecode/orcarouter/openrouter)
   -ai-key string
-      AI API Key(可选)
+      AI API Key(可选,nodecode支持NODECODE_API_KEY环境变量)
   -ai-model string
       AI模型名称(可选,默认gpt-3.5-turbo,命名provider使用各自默认模型)
 ```
@@ -781,9 +781,14 @@ request:
 ./go-stress-testing -c 10 -n 100 -u https://example.com \
   -ai-api openrouter \
   -ai-key "your-openrouter-api-key"
+
+# 使用 Nodecode（OpenAI 兼容零数据留存 API，支持 NODECODE_API_KEY 环境变量）进行智能分析
+./go-stress-testing -c 10 -n 100 -u https://example.com \
+  -ai-api nodecode \
+  -ai-key "sk-nc-your-nodecode-api-key"
 ```
 
-别名 provider 会自动使用该服务推荐的默认模型（如 OrcaRouter 使用 `orcarouter/fusion-mini`），也可用 `-ai-model` 覆盖。
+别名 provider 会自动使用该服务推荐的默认模型（如 OrcaRouter 使用 `orcarouter/fusion-mini`，[Nodecode](https://nodecode.ai/docs/cyber) 使用 `nodecode-cyber-v1`），也可用 `-ai-model` 覆盖。
 
 #### 4.6.2 可视化图表
 
