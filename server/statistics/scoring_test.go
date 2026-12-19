@@ -341,6 +341,7 @@ func TestResolveAIEndpoint(t *testing.T) {
 		endpoint string
 		want     string
 	}{
+		{"nodecode alias", "nodecode", "https://api.nodecode.ai/v1/chat/completions"},
 		{"orcarouter alias", "orcarouter", "https://api.orcarouter.ai/v1/chat/completions"},
 		{"openrouter alias", "openrouter", "https://openrouter.ai/api/v1/chat/completions"},
 		{"full URL passes through", "https://api.example.com/v1/chat/completions", "https://api.example.com/v1/chat/completions"},
@@ -358,6 +359,12 @@ func TestResolveAIEndpoint(t *testing.T) {
 
 // TestResolveAIModel tests the default model of named providers
 func TestResolveAIModel(t *testing.T) {
+	if got := ResolveAIModel("https://api.nodecode.ai/v1/chat/completions"); got != "nodecode-cyber-v1" {
+		t.Errorf("nodecode URL should resolve to nodecode-cyber-v1, got %q", got)
+	}
+	if got := ResolveAIModel("nodecode"); got != "nodecode-cyber-v1" {
+		t.Errorf("nodecode alias should resolve to nodecode-cyber-v1, got %q", got)
+	}
 	if got := ResolveAIModel("https://api.orcarouter.ai/v1/chat/completions"); got != "orcarouter/fusion-mini" {
 		t.Errorf("orcarouter URL should resolve to orcarouter/fusion-mini, got %q", got)
 	}
@@ -369,6 +376,40 @@ func TestResolveAIModel(t *testing.T) {
 	}
 	if got := ResolveAIModel("https://api.example.com/v1/chat/completions"); got != "" {
 		t.Errorf("custom URL should not have a default model, got %q", got)
+	}
+}
+
+// TestResolveAIAPIKey tests explicit key precedence and NODECODE_API_KEY fallback
+func TestResolveAIAPIKey(t *testing.T) {
+	t.Setenv("NODECODE_API_KEY", "sk-nc-env-test-key")
+
+	if got := ResolveAIAPIKey("nodecode", ""); got != "sk-nc-env-test-key" {
+		t.Errorf("nodecode alias should fall back to NODECODE_API_KEY, got %q", got)
+	}
+	if got := ResolveAIAPIKey("https://api.nodecode.ai/v1/chat/completions", ""); got != "sk-nc-env-test-key" {
+		t.Errorf("nodecode URL should fall back to NODECODE_API_KEY, got %q", got)
+	}
+	if got := ResolveAIAPIKey("nodecode", "sk-nc-flag-key"); got != "sk-nc-flag-key" {
+		t.Errorf("explicit -ai-key should override NODECODE_API_KEY, got %q", got)
+	}
+	if got := ResolveAIAPIKey("openrouter", ""); got != "" {
+		t.Errorf("openrouter should not read NODECODE_API_KEY, got %q", got)
+	}
+}
+
+// TestResolveRequestModel tests provider default model selection and explicit overrides
+func TestResolveRequestModel(t *testing.T) {
+	if got := resolveRequestModel(namedAIEndpoints["nodecode"], defaultAIModel); got != "nodecode-cyber-v1" {
+		t.Errorf("nodecode with default AIModel should use nodecode-cyber-v1, got %q", got)
+	}
+	if got := resolveRequestModel(namedAIEndpoints["nodecode"], "custom-model"); got != "custom-model" {
+		t.Errorf("explicit model should override nodecode default, got %q", got)
+	}
+	if got := resolveRequestModel(namedAIEndpoints["orcarouter"], defaultAIModel); got != "orcarouter/fusion-mini" {
+		t.Errorf("orcarouter with default AIModel should use orcarouter/fusion-mini, got %q", got)
+	}
+	if got := resolveRequestModel(namedAIEndpoints["openrouter"], defaultAIModel); got != defaultAIModel {
+		t.Errorf("openrouter should keep default AIModel, got %q", got)
 	}
 }
 

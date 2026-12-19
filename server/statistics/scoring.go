@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 )
@@ -31,19 +32,28 @@ type AIConfig struct {
 	Model       string // 模型名称
 }
 
+const defaultAIModel = "gpt-3.5-turbo"
+
 // AI配置全局变量
 var (
 	AIAPIEndpoint string
 	AIAPIKey      string
-	AIModel       string = "gpt-3.5-turbo"
+	AIModel       string = defaultAIModel
 )
 
 // namedAIEndpoints maps a short -ai-api alias to an OpenAI-compatible
 // Chat Completions endpoint. Aliased providers reuse the exact same
 // OpenAI-compatible request path as a plain custom base URL.
 var namedAIEndpoints = map[string]string{
+	"nodecode":   "https://api.nodecode.ai/v1/chat/completions",
 	"openrouter": "https://openrouter.ai/api/v1/chat/completions",
 	"orcarouter": "https://api.orcarouter.ai/v1/chat/completions",
+}
+
+// namedAIKeyEnvVars maps a resolved provider endpoint to its optional
+// environment variable fallback when -ai-key is not explicitly provided.
+var namedAIKeyEnvVars = map[string]string{
+	"https://api.nodecode.ai/v1/chat/completions": "NODECODE_API_KEY",
 }
 
 // ResolveAIEndpoint resolves a -ai-api alias to its real OpenAI-compatible
@@ -66,11 +76,41 @@ func ResolveAIModel(endpointOrAlias string) string {
 	}
 
 	switch endpoint {
+	case namedAIEndpoints["nodecode"]:
+		return "nodecode-cyber-v1"
 	case namedAIEndpoints["orcarouter"]:
 		return "orcarouter/fusion-mini"
 	default:
 		return ""
 	}
+}
+
+// ResolveAIAPIKey returns apiKey when explicitly provided, or falls back to the
+// provider's environment variable when one is registered for endpointOrAlias.
+func ResolveAIAPIKey(endpointOrAlias, apiKey string) string {
+	if apiKey != "" {
+		return apiKey
+	}
+	endpoint := ResolveAIEndpoint(endpointOrAlias)
+	if envVar, ok := namedAIKeyEnvVars[endpoint]; ok {
+		return os.Getenv(envVar)
+	}
+	return ""
+}
+
+// resolveRequestModel selects the effective model for an AI scoring request.
+// An explicit non-default model overrides the provider default.
+func resolveRequestModel(endpoint, configuredModel string) string {
+	if configuredModel != "" && configuredModel != defaultAIModel {
+		return configuredModel
+	}
+	if m := ResolveAIModel(endpoint); m != "" {
+		return m
+	}
+	if configuredModel != "" {
+		return configuredModel
+	}
+	return defaultAIModel
 }
 
 // SuccessCode 成功状态码（由 -code 参数指定）
@@ -365,7 +405,7 @@ func calculateGrade(score int) string {
 
 // CalculateScoreWithAI 使用外部AI API计算评分
 func CalculateScoreWithAI(data *ReportData) (*ScoreResult, error) {
-	if AIAPIEndpoint == "" || AIAPIKey == "" {
+	if AIAPIEndpoint == "" || ResolveAIAPIKey(AIAPIEndpoint, AIAPIKey) == "" {
 		return nil, fmt.Errorf("AI API未配置")
 	}
 
@@ -452,10 +492,8 @@ type AIResponse struct {
 func callAIAPI(prompt string) (string, error) {
 	// Resolve named-provider aliases passed via -ai-api to the real endpoint
 	endpoint := ResolveAIEndpoint(AIAPIEndpoint)
-	model := AIModel
-	if m := ResolveAIModel(endpoint); m != "" {
-		model = m
-	}
+	model := resolveRequestModel(endpoint, AIModel)
+	apiKey := ResolveAIAPIKey(endpoint, AIAPIKey)
 
 	reqBody := AIRequest{
 		Model: model,
@@ -475,7 +513,7 @@ func callAIAPI(prompt string) (string, error) {
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+AIAPIKey)
+	req.Header.Set("Authorization", "Bearer "+apiKey)
 
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)

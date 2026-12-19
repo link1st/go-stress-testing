@@ -74,8 +74,8 @@ func init() {
 	flag.BoolVar(&redirect, "redirect", redirect, "是否重定向")
 	flag.StringVar(&outputPath, "o", outputPath, "测试报告输出路径(默认HTML格式)")
 	flag.StringVar(&outputFormat, "format", outputFormat, "报告格式: html(默认) 或 md")
-	flag.StringVar(&aiAPIEndpoint, "ai-api", aiAPIEndpoint, "AI API地址或命名provider别名(可选,用于智能评分,支持orcarouter/openrouter)")
-	flag.StringVar(&aiAPIKey, "ai-key", aiAPIKey, "AI API Key(可选)")
+	flag.StringVar(&aiAPIEndpoint, "ai-api", aiAPIEndpoint, "AI API地址或命名provider别名(可选,用于智能评分,支持nodecode/orcarouter/openrouter)")
+	flag.StringVar(&aiAPIKey, "ai-key", aiAPIKey, "AI API Key(可选,nodecode支持NODECODE_API_KEY环境变量)")
 	flag.StringVar(&aiModel, "ai-model", aiModel, "AI模型名称(可选,默认gpt-3.5-turbo,命名provider使用各自默认模型)")
 	flag.Parse()
 }
@@ -109,14 +109,13 @@ func main() {
 	statistics.SuccessCode = code // 成功状态码
 	// 设置AI配置
 	if aiAPIEndpoint != "" {
-		// Resolve named-provider aliases (e.g. orcarouter/openrouter) to real endpoints
+		// Resolve named-provider aliases (e.g. nodecode/orcarouter/openrouter) to real endpoints
 		statistics.AIAPIEndpoint = statistics.ResolveAIEndpoint(aiAPIEndpoint)
-		statistics.AIAPIKey = aiAPIKey
+		statistics.AIAPIKey = statistics.ResolveAIAPIKey(statistics.AIAPIEndpoint, aiAPIKey)
 		if aiModel != "" {
 			statistics.AIModel = aiModel
-		}
-		// Use the provider default model when the alias provider does not override it
-		if m := statistics.ResolveAIModel(statistics.AIAPIEndpoint); m != "" {
+		} else if m := statistics.ResolveAIModel(statistics.AIAPIEndpoint); m != "" {
+			// Use the provider default model when -ai-model is not explicitly set
 			statistics.AIModel = m
 		}
 	}
