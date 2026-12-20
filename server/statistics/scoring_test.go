@@ -341,6 +341,7 @@ func TestResolveAIEndpoint(t *testing.T) {
 		endpoint string
 		want     string
 	}{
+		{"atlascloud alias", "atlascloud", "https://api.atlascloud.ai/v1/chat/completions"},
 		{"nodecode alias", "nodecode", "https://api.nodecode.ai/v1/chat/completions"},
 		{"orcarouter alias", "orcarouter", "https://api.orcarouter.ai/v1/chat/completions"},
 		{"openrouter alias", "openrouter", "https://openrouter.ai/api/v1/chat/completions"},
@@ -359,6 +360,12 @@ func TestResolveAIEndpoint(t *testing.T) {
 
 // TestResolveAIModel tests the default model of named providers
 func TestResolveAIModel(t *testing.T) {
+	if got := ResolveAIModel("atlascloud"); got != "deepseek-ai/deepseek-v4-flash" {
+		t.Errorf("atlascloud alias should resolve to deepseek-ai/deepseek-v4-flash, got %q", got)
+	}
+	if got := ResolveAIModel("https://api.atlascloud.ai/v1/chat/completions"); got != "deepseek-ai/deepseek-v4-flash" {
+		t.Errorf("atlascloud URL should resolve to deepseek-ai/deepseek-v4-flash, got %q", got)
+	}
 	if got := ResolveAIModel("https://api.nodecode.ai/v1/chat/completions"); got != "nodecode-cyber-v1" {
 		t.Errorf("nodecode URL should resolve to nodecode-cyber-v1, got %q", got)
 	}
@@ -381,6 +388,13 @@ func TestResolveAIModel(t *testing.T) {
 
 // TestResolveAIAPIKey tests explicit key precedence and NODECODE_API_KEY fallback
 func TestResolveAIAPIKey(t *testing.T) {
+	t.Setenv("ATLASCLOUD_API_KEY", "ac-env-test-key")
+	if got := ResolveAIAPIKey("atlascloud", ""); got != "ac-env-test-key" {
+		t.Errorf("atlascloud alias should fall back to ATLASCLOUD_API_KEY, got %q", got)
+	}
+	if got := ResolveAIAPIKey("atlascloud", "flag-key"); got != "flag-key" {
+		t.Errorf("explicit -ai-key should override ATLASCLOUD_API_KEY, got %q", got)
+	}
 	t.Setenv("NODECODE_API_KEY", "sk-nc-env-test-key")
 
 	if got := ResolveAIAPIKey("nodecode", ""); got != "sk-nc-env-test-key" {
