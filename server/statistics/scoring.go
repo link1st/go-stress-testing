@@ -45,6 +45,7 @@ var (
 // Chat Completions endpoint. Aliased providers reuse the exact same
 // OpenAI-compatible request path as a plain custom base URL.
 var namedAIEndpoints = map[string]string{
+	"atlascloud": "https://api.atlascloud.ai/v1/chat/completions",
 	"nodecode":   "https://api.nodecode.ai/v1/chat/completions",
 	"openrouter": "https://openrouter.ai/api/v1/chat/completions",
 	"orcarouter": "https://api.orcarouter.ai/v1/chat/completions",
@@ -53,6 +54,7 @@ var namedAIEndpoints = map[string]string{
 // namedAIKeyEnvVars maps a resolved provider endpoint to its optional
 // environment variable fallback when -ai-key is not explicitly provided.
 var namedAIKeyEnvVars = map[string]string{
+	"https://api.atlascloud.ai/v1/chat/completions": "ATLASCLOUD_API_KEY",
 	"https://api.nodecode.ai/v1/chat/completions": "NODECODE_API_KEY",
 }
 
@@ -76,6 +78,8 @@ func ResolveAIModel(endpointOrAlias string) string {
 	}
 
 	switch endpoint {
+	case namedAIEndpoints["atlascloud"]:
+		return "deepseek-ai/deepseek-v4-flash"
 	case namedAIEndpoints["nodecode"]:
 		return "nodecode-cyber-v1"
 	case namedAIEndpoints["orcarouter"]:
