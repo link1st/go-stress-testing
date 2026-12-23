@@ -96,6 +96,10 @@ func getBody(response *http.Response) (body []byte, err error) {
 	switch response.Header.Get("Content-Encoding") {
 	case "gzip":
 		reader, err = gzip.NewReader(response.Body)
+		if err != nil {
+			// 响应头声明 gzip 但内容不合法（例如空 body），reader 为 nil，不能继续读取
+			return nil, err
+		}
 		defer func() {
 			_ = reader.Close()
 		}()
