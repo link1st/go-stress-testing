@@ -45,15 +45,17 @@ var (
 // Chat Completions endpoint. Aliased providers reuse the exact same
 // OpenAI-compatible request path as a plain custom base URL.
 var namedAIEndpoints = map[string]string{
-	"nodecode":   "https://api.nodecode.ai/v1/chat/completions",
-	"openrouter": "https://openrouter.ai/api/v1/chat/completions",
-	"orcarouter": "https://api.orcarouter.ai/v1/chat/completions",
+	"aiapi-network": "https://api.aiapi.network/v1/chat/completions",
+	"nodecode":      "https://api.nodecode.ai/v1/chat/completions",
+	"openrouter":    "https://openrouter.ai/api/v1/chat/completions",
+	"orcarouter":    "https://api.orcarouter.ai/v1/chat/completions",
 }
 
 // namedAIKeyEnvVars maps a resolved provider endpoint to its optional
 // environment variable fallback when -ai-key is not explicitly provided.
 var namedAIKeyEnvVars = map[string]string{
-	"https://api.nodecode.ai/v1/chat/completions": "NODECODE_API_KEY",
+	"https://api.aiapi.network/v1/chat/completions": "AI_API_KEY",
+	"https://api.nodecode.ai/v1/chat/completions":   "NODECODE_API_KEY",
 }
 
 // ResolveAIEndpoint resolves a -ai-api alias to its real OpenAI-compatible
@@ -76,6 +78,8 @@ func ResolveAIModel(endpointOrAlias string) string {
 	}
 
 	switch endpoint {
+	case namedAIEndpoints["aiapi-network"]:
+		return "deepseek-v4.1-flash"
 	case namedAIEndpoints["nodecode"]:
 		return "nodecode-cyber-v1"
 	case namedAIEndpoints["orcarouter"]:
