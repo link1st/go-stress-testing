@@ -341,6 +341,7 @@ func TestResolveAIEndpoint(t *testing.T) {
 		endpoint string
 		want     string
 	}{
+		{"aiapi-network alias", "aiapi-network", "https://api.aiapi.network/v1/chat/completions"},
 		{"nodecode alias", "nodecode", "https://api.nodecode.ai/v1/chat/completions"},
 		{"orcarouter alias", "orcarouter", "https://api.orcarouter.ai/v1/chat/completions"},
 		{"openrouter alias", "openrouter", "https://openrouter.ai/api/v1/chat/completions"},
@@ -359,6 +360,12 @@ func TestResolveAIEndpoint(t *testing.T) {
 
 // TestResolveAIModel tests the default model of named providers
 func TestResolveAIModel(t *testing.T) {
+	if got := ResolveAIModel("https://api.aiapi.network/v1/chat/completions"); got != "deepseek-v4.1-flash" {
+		t.Errorf("aiapi-network URL should resolve to deepseek-v4.1-flash, got %q", got)
+	}
+	if got := ResolveAIModel("aiapi-network"); got != "deepseek-v4.1-flash" {
+		t.Errorf("aiapi-network alias should resolve to deepseek-v4.1-flash, got %q", got)
+	}
 	if got := ResolveAIModel("https://api.nodecode.ai/v1/chat/completions"); got != "nodecode-cyber-v1" {
 		t.Errorf("nodecode URL should resolve to nodecode-cyber-v1, got %q", got)
 	}
@@ -382,6 +389,17 @@ func TestResolveAIModel(t *testing.T) {
 // TestResolveAIAPIKey tests explicit key precedence and NODECODE_API_KEY fallback
 func TestResolveAIAPIKey(t *testing.T) {
 	t.Setenv("NODECODE_API_KEY", "sk-nc-env-test-key")
+	t.Setenv("AI_API_KEY", "aiapi-env-test-key")
+
+	if got := ResolveAIAPIKey("aiapi-network", ""); got != "aiapi-env-test-key" {
+		t.Errorf("aiapi-network alias should fall back to AI_API_KEY, got %q", got)
+	}
+	if got := ResolveAIAPIKey("aiapi-network", "aiapi-flag-key"); got != "aiapi-flag-key" {
+		t.Errorf("explicit -ai-key should override AI_API_KEY, got %q", got)
+	}
+	if got := ResolveAIAPIKey("https://api.example.com/v1/chat/completions", ""); got != "" {
+		t.Errorf("custom URL should not read AI_API_KEY, got %q", got)
+	}
 
 	if got := ResolveAIAPIKey("nodecode", ""); got != "sk-nc-env-test-key" {
 		t.Errorf("nodecode alias should fall back to NODECODE_API_KEY, got %q", got)
@@ -399,6 +417,12 @@ func TestResolveAIAPIKey(t *testing.T) {
 
 // TestResolveRequestModel tests provider default model selection and explicit overrides
 func TestResolveRequestModel(t *testing.T) {
+	if got := resolveRequestModel(namedAIEndpoints["aiapi-network"], defaultAIModel); got != "deepseek-v4.1-flash" {
+		t.Errorf("aiapi-network with default AIModel should use deepseek-v4.1-flash, got %q", got)
+	}
+	if got := resolveRequestModel(namedAIEndpoints["aiapi-network"], "glm-5.3-flash"); got != "glm-5.3-flash" {
+		t.Errorf("explicit model should override aiapi-network default, got %q", got)
+	}
 	if got := resolveRequestModel(namedAIEndpoints["nodecode"], defaultAIModel); got != "nodecode-cyber-v1" {
 		t.Errorf("nodecode with default AIModel should use nodecode-cyber-v1, got %q", got)
 	}
