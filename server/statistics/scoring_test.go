@@ -343,6 +343,7 @@ func TestResolveAIEndpoint(t *testing.T) {
 	}{
 		{"nodecode alias", "nodecode", "https://api.nodecode.ai/v1/chat/completions"},
 		{"orcarouter alias", "orcarouter", "https://api.orcarouter.ai/v1/chat/completions"},
+		{"anubisrouter alias", "anubisrouter", "https://api.anubisrouter.com/v1/chat/completions"},
 		{"openrouter alias", "openrouter", "https://openrouter.ai/api/v1/chat/completions"},
 		{"full URL passes through", "https://api.example.com/v1/chat/completions", "https://api.example.com/v1/chat/completions"},
 		{"empty string passes through", "", ""},
@@ -371,6 +372,12 @@ func TestResolveAIModel(t *testing.T) {
 	if got := ResolveAIModel("orcarouter"); got != "orcarouter/fusion-mini" {
 		t.Errorf("orcarouter alias should resolve to orcarouter/fusion-mini, got %q", got)
 	}
+	if got := ResolveAIModel("https://api.anubisrouter.com/v1/chat/completions"); got != "deepseek/deepseek-v4.1-flash" {
+		t.Errorf("anubisrouter URL should resolve to deepseek/deepseek-v4.1-flash, got %q", got)
+	}
+	if got := ResolveAIModel("anubisrouter"); got != "deepseek/deepseek-v4.1-flash" {
+		t.Errorf("anubisrouter alias should resolve to deepseek/deepseek-v4.1-flash, got %q", got)
+	}
 	if got := ResolveAIModel("https://openrouter.ai/api/v1/chat/completions"); got != "" {
 		t.Errorf("openrouter should not have a default model, got %q", got)
 	}
@@ -379,9 +386,10 @@ func TestResolveAIModel(t *testing.T) {
 	}
 }
 
-// TestResolveAIAPIKey tests explicit key precedence and NODECODE_API_KEY fallback
+// TestResolveAIAPIKey tests explicit key precedence and the environment variable fallback
 func TestResolveAIAPIKey(t *testing.T) {
 	t.Setenv("NODECODE_API_KEY", "sk-nc-env-test-key")
+	t.Setenv("ANUBIS_ROUTER_API_KEY", "anubis-env-test-key")
 
 	if got := ResolveAIAPIKey("nodecode", ""); got != "sk-nc-env-test-key" {
 		t.Errorf("nodecode alias should fall back to NODECODE_API_KEY, got %q", got)
@@ -392,8 +400,17 @@ func TestResolveAIAPIKey(t *testing.T) {
 	if got := ResolveAIAPIKey("nodecode", "sk-nc-flag-key"); got != "sk-nc-flag-key" {
 		t.Errorf("explicit -ai-key should override NODECODE_API_KEY, got %q", got)
 	}
+	if got := ResolveAIAPIKey("anubisrouter", ""); got != "anubis-env-test-key" {
+		t.Errorf("anubisrouter alias should fall back to ANUBIS_ROUTER_API_KEY, got %q", got)
+	}
+	if got := ResolveAIAPIKey("https://api.anubisrouter.com/v1/chat/completions", ""); got != "anubis-env-test-key" {
+		t.Errorf("anubisrouter URL should fall back to ANUBIS_ROUTER_API_KEY, got %q", got)
+	}
+	if got := ResolveAIAPIKey("anubisrouter", "flag-key"); got != "flag-key" {
+		t.Errorf("explicit -ai-key should override ANUBIS_ROUTER_API_KEY, got %q", got)
+	}
 	if got := ResolveAIAPIKey("openrouter", ""); got != "" {
-		t.Errorf("openrouter should not read NODECODE_API_KEY, got %q", got)
+		t.Errorf("openrouter should not read another provider's variable, got %q", got)
 	}
 }
 
@@ -407,6 +424,9 @@ func TestResolveRequestModel(t *testing.T) {
 	}
 	if got := resolveRequestModel(namedAIEndpoints["orcarouter"], defaultAIModel); got != "orcarouter/fusion-mini" {
 		t.Errorf("orcarouter with default AIModel should use orcarouter/fusion-mini, got %q", got)
+	}
+	if got := resolveRequestModel(namedAIEndpoints["anubisrouter"], defaultAIModel); got != "deepseek/deepseek-v4.1-flash" {
+		t.Errorf("anubisrouter with default AIModel should use deepseek/deepseek-v4.1-flash, got %q", got)
 	}
 	if got := resolveRequestModel(namedAIEndpoints["openrouter"], defaultAIModel); got != defaultAIModel {
 		t.Errorf("openrouter should keep default AIModel, got %q", got)
